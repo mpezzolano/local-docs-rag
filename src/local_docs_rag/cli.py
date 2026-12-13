@@ -17,6 +17,7 @@ from local_docs_rag.ingest import load_documents
 from local_docs_rag.llm import OllamaError
 from local_docs_rag.retrieve import retrieve
 from local_docs_rag.store import VectorStore
+from local_docs_rag.web import create_app
 
 app = typer.Typer(
     help="Ask questions about your local docs, answered by a local model with citations.",
@@ -137,6 +138,19 @@ def chat(top_k: TopK = None) -> None:
                 break
             if question:
                 _answer(question, store, settings, top_k or settings.top_k)
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Interface to listen on.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port for the web interface.")] = 8000,
+) -> None:
+    """Start the web interface: ask questions in the browser and open the sources."""
+    import uvicorn
+
+    settings = _settings()
+    typer.echo(f"Web interface at http://{host}:{port}  (Ctrl-C to stop)")
+    uvicorn.run(create_app(settings), host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

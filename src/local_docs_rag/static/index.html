@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>local-docs-rag</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#f6f7f4; --card:#fff; --border:#e2e2dc; --accent:#2b6cb0; --err:#b83232; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+  header { background:#1e3a5f; color:#fff; padding:18px 24px; }
+  header h1 { margin:0; font-size:1.25rem; font-weight:650; }
+  header p { margin:2px 0 0; opacity:.85; font-size:.9rem; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px; }
+  form { display:flex; gap:10px; align-items:flex-end; position:sticky; top:0; background:var(--bg); padding:8px 0 16px; }
+  textarea { flex:1; resize:vertical; min-height:52px; max-height:200px; padding:12px 14px; border:1px solid #c9ccc4; border-radius:12px; font:inherit; background:#fff; }
+  textarea:focus { outline:2px solid #9cc2ea; border-color:transparent; }
+  button { padding:13px 20px; border:0; border-radius:12px; background:var(--accent); color:#fff; font:600 15px system-ui, sans-serif; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin: 0 0 18px; }
+  .question { font-weight:650; margin:0 0 10px; }
+  .answer { white-space:pre-wrap; margin:0; }
+  .answer.pending { color:var(--muted); font-style:italic; }
+  .error { color:var(--err); margin:0; }
+  .sources { margin:14px 0 0; padding-top:12px; border-top:1px solid var(--border); font-size:.92rem; }
+  .sources h3 { margin:0 0 6px; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  .sources ol { margin:0; padding-left:20px; }
+  .sources li { margin:3px 0; }
+  .sources a { color:var(--accent); text-decoration:none; word-break:break-all; }
+  .sources a:hover { text-decoration:underline; }
+  .score { color:var(--muted); white-space:nowrap; }
+  .empty { color:var(--muted); text-align:center; margin-top:40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>local-docs-rag</h1>
+  <p>Preguntas sobre tu documentación. Las respuestas citan sus fuentes; podés abrirlas con un clic.</p>
+</header>
+
+<main>
+  <form id="form">
+    <textarea id="question" rows="2" placeholder="Escribí una pregunta (Enter envía, Shift+Enter hace salto de línea)" required></textarea>
+    <button id="send" type="submit">Preguntar</button>
+  </form>
+
+  <div id="thread">
+    <p class="empty" id="empty">Todavía no hiciste ninguna pregunta.</p>
+  </div>
+</main>
+
+<script>
+  const form = document.getElementById("form");
+  const input = document.getElementById("question");
+  const button = document.getElementById("send");
+  const thread = document.getElementById("thread");
+  const empty = document.getElementById("empty");
+
+  function makeCard(question) {
+    if (empty) empty.remove();
+    const card = document.createElement("article");
+    card.className = "card";
+
+    const q = document.createElement("p");
+    q.className = "question";
+    q.textContent = question;
+
+    const a = document.createElement("p");
+    a.className = "answer pending";
+    a.textContent = "Buscando en la documentación…";
+
+    card.append(q, a);
+    thread.prepend(card);
+    return { card, answer: a, pending: true };
+  }
+
+  function showSources(view, sources) {
+    if (!sources.length) return;
+    const box = document.createElement("div");
+    box.className = "sources";
+
+    const title = document.createElement("h3");
+    title.textContent = "Fuentes";
+
+    const list = document.createElement("ol");
+    for (const s of sources) {
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = s.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = `${s.source}`;
+
+      const meta = document.createElement("span");
+      meta.className = "score";
+      meta.textContent = `  · fragmento ${s.chunk} · similitud ${s.score.toFixed(3)}`;
+
+      li.append(`[${s.n}] `, link, meta);
+      list.append(li);
+    }
+    box.append(title, list);
+    view.card.append(box);
+  }
+
+  function showError(view, message) {
+    const p = document.createElement("p");
+    p.className = "error";
+    p.textContent = message;
+    view.card.append(p);
+  }
+
+  function handleEvent(view, event) {
+    if (event.type === "sources") {
+      showSources(view, event.sources);
+    } else if (event.type === "token") {
+      if (view.pending) {
+        view.answer.textContent = "";
+        view.answer.classList.remove("pending");
+        view.pending = false;
+      }
+      view.answer.textContent += event.text;
+    } else if (event.type === "error") {
+      view.answer.textContent = "";
+      view.answer.classList.remove("pending");
+      showError(view, event.message);
+    }
+  }
+
+  async function ask(question) {
+    const view = makeCard(question);
+    button.disabled = true;
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      if (!res.ok) throw new Error(`El servidor respondió ${res.status}`);
+
+      // The body is newline-delimited JSON, so events can arrive split across chunks.
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newline;
+        while ((newline = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          if (line) handleEvent(view, JSON.parse(line));
+        }
+      }
+    } catch (err) {
+      view.answer.textContent = "";
+      view.answer.classList.remove("pending");
+      showError(view, `No se pudo consultar: ${err.message}`);
+    } finally {
+      button.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const question = input.value.trim();
+    if (!question) return;
+    input.value = "";
+    ask(question);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+</script>
+</body>
+</html>

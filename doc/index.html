@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG explicado: teoría y este proyecto</title>
+<style>
+  :root {
+    --fg: #1d1d1f; --muted: #5f6368; --bg: #fbfbf8; --card: #ffffff;
+    --accent: #2b6cb0; --accent-soft: #e8f1fb; --ok: #2f855a; --warn: #b7791f;
+    --border: #e2e2dc; --code: #f1f1ec;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--fg); background: var(--bg);
+  }
+  header.hero {
+    background: linear-gradient(135deg, #1e3a5f, #2b6cb0); color: #fff; padding: 56px 24px 48px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+  header.hero h1 { margin: 0 0 8px; font-size: 2.2rem; line-height: 1.2; }
+  header.hero p { margin: 0; opacity: .92; font-size: 1.1rem; }
+  nav.toc {
+    background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2;
+  }
+  nav.toc ul {
+    list-style: none; margin: 0 auto; padding: 12px 24px; max-width: 860px;
+    display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .92rem;
+  }
+  nav.toc a { color: var(--accent); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  main { padding: 16px 0 64px; }
+  section { background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 28px 32px; margin: 24px 0; }
+  h2 { font-size: 1.6rem; margin: 0 0 14px; color: #1e3a5f; }
+  h3 { font-size: 1.2rem; margin: 26px 0 8px; }
+  p { margin: 0 0 14px; }
+  ul, ol { margin: 0 0 14px; padding-left: 22px; }
+  li { margin: 4px 0; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 5px; font-size: .92em;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  pre { background: #1e1e1e; color: #e6e6e6; padding: 16px 18px; border-radius: 10px;
+    overflow-x: auto; font-size: .9rem; line-height: 1.5; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .callout { border-left: 4px solid var(--accent); background: var(--accent-soft);
+    padding: 14px 18px; border-radius: 8px; margin: 18px 0; }
+  .callout.warn { border-color: var(--warn); background: #fdf6e7; }
+  .callout.ok { border-color: var(--ok); background: #eaf6ef; }
+  .callout strong:first-child { display: block; margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0 18px; font-size: .95rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: #f4f6fa; font-weight: 600; }
+  .steps { counter-reset: step; list-style: none; padding: 0; }
+  .steps li { counter-increment: step; position: relative; padding: 12px 14px 12px 56px;
+    margin: 10px 0; background: #f7f9fc; border: 1px solid var(--border); border-radius: 10px; }
+  .steps li::before { content: counter(step); position: absolute; left: 14px; top: 12px;
+    width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: .9rem; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0; }
+  .flow .box { background: var(--accent-soft); border: 1px solid #b9d3ef; border-radius: 10px;
+    padding: 10px 14px; font-weight: 600; font-size: .95rem; }
+  .flow .arrow { color: var(--muted); font-size: 1.3rem; }
+  .meta { color: var(--muted); font-size: .95rem; }
+  details { background: #f7f9fc; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 16px; margin: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; color: #1e3a5f; }
+  footer { color: var(--muted); font-size: .9rem; text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>RAG: cómo hacer que un modelo responda con <em>tus</em> documentos</h1>
+    <p>Teoría, cómo funciona cada paso y cómo se ve en el proyecto <code style="background:rgba(255,255,255,.18);color:#fff">local-docs-rag</code>.</p>
+  </div>
+</header>
+
+<nav class="toc">
+  <ul>
+    <li><a href="#que">1. Qué es</a></li>
+    <li><a href="#problema">2. Por qué existe</a></li>
+    <li><a href="#pipeline">3. Pipeline</a></li>
+    <li><a href="#conceptos">4. Conceptos clave</a></li>
+    <li><a href="#proyecto">5. En este proyecto</a></li>
+    <li><a href="#evaluar">6. Cómo se evalúa</a></li>
+    <li><a href="#aprendizajes">7. Lo que aprendimos</a></li>
+    <li><a href="#probar">8. Probarlo</a></li>
+    <li><a href="#glosario">9. Glosario</a></li>
+  </ul>
+</nav>
+
+<main class="wrap">
+
+<section id="que">
+  <h2>1. Qué es RAG</h2>
+  <p><strong>RAG</strong> son las siglas de <em>Retrieval-Augmented Generation</em>, que en español suele traducirse como <em>generación aumentada por recuperación</em>. Es una técnica para que un modelo de lenguaje (LLM) responda preguntas usando documentos concretos que le damos en el momento, en lugar de depender solo de lo que aprendió durante su entrenamiento.</p>
+  <p>En una frase: <strong>primero busco los fragmentos de texto relevantes para la pregunta, después le pido al modelo que responda usando solo esos fragmentos</strong>.</p>
+  <div class="flow">
+    <div class="box">Pregunta</div><div class="arrow">→</div>
+    <div class="box">Buscar fragmentos relevantes</div><div class="arrow">→</div>
+    <div class="box">Armar el prompt con esos fragmentos</div><div class="arrow">→</div>
+    <div class="box">LLM responde citando fuentes</div>
+  </div>
+</section>
+
+<section id="problema">
+  <h2>2. Por qué existe</h2>
+  <p>Un LLM solo "sabe" lo que vio durante su entrenamiento. Eso genera tres problemas:</p>
+  <table>
+    <tr><th>Problema</th><th>Ejemplo</th></tr>
+    <tr><td><strong>Conocimiento desactualizado</strong></td><td>La documentación de MCP cambió en 2026 y el modelo fue entrenado antes.</td></tr>
+    <tr><td><strong>Datos privados</strong></td><td>Los manuales internos de tu empresa no están en ningún entrenamiento público.</td></tr>
+    <tr><td><strong>Alucinaciones</strong></td><td>Ante una pregunta sin respuesta, el modelo puede inventar algo con mucha seguridad.</td></tr>
+  </table>
+  <p>RAG ataca los tres: el conocimiento viene de <em>tus</em> documentos, que podés actualizar cuando quieras, y el modelo puede <strong>citar</strong> de dónde sacó cada afirmación. Además, si los documentos no alcanzan, puede decir "no lo sé" en vez de adivinar.</p>
+  <div class="callout">
+    <strong>Alternativa: fine-tuning</strong>
+    Reentrenar el modelo con tus datos sirve para cambiar su estilo o comportamiento, pero es caro, lento de actualizar y no permite citar fuentes. Para "buscar información en documentos", RAG suele ser la opción más práctica.
+  </div>
+</section>
+
+<section id="pipeline">
+  <h2>3. El pipeline en dos fases</h2>
+  <p>Un sistema RAG tiene dos fases que corren en momentos distintos.</p>
+
+  <h3>Fase A: indexación (se hace una vez, y cada vez que cambian los documentos)</h3>
+  <ol class="steps">
+    <li><strong>Cargar.</strong> Leer los archivos (Markdown, texto, etc.).</li>
+    <li><strong>Trocear (chunking).</strong> Partir cada documento en fragmentos de tamaño manejable.</li>
+    <li><strong>Embeber.</strong> Convertir cada fragmento en un <em>vector</em>: una lista de números que representa su significado.</li>
+    <li><strong>Guardar.</strong> Almacenar texto, origen y vector en una base de datos (acá, SQLite).</li>
+  </ol>
+
+  <h3>Fase B: consulta (cada vez que el usuario pregunta)</h3>
+  <ol class="steps">
+    <li><strong>Embeber la pregunta</strong> con el mismo modelo que se usó para indexar.</li>
+    <li><strong>Recuperar</strong> los <em>k</em> fragmentos cuyos vectores son más parecidos al de la pregunta (búsqueda por similitud).</li>
+    <li><strong>Aumentar el prompt.</strong> Armar un mensaje con instrucciones, los fragmentos numerados y la pregunta.</li>
+    <li><strong>Generar.</strong> El LLM responde basándose en esos fragmentos y cita los números.</li>
+  </ol>
+
+  <pre><code>INDEXACIÓN (offline)
+docs ──► cargar ──► trocear ──► embeber ──► guardar (texto + vector)
+
+CONSULTA (online)
+pregunta ──► embeber ──► top-k fragmentos más parecidos
+                                │
+                                ▼
+          prompt = instrucciones + [1] fragmento + [2] fragmento + ... + pregunta
+                                │
+                                ▼
+                          LLM ──► respuesta con [1], [2]</code></pre>
+</section>
+
+<section id="conceptos">
+  <h2>4. Conceptos clave</h2>
+
+  <h3>Embeddings: convertir significado en números</h3>
+  <p>Un <strong>embedding</strong> es un vector (por ejemplo, 768 números) producido por un modelo entrenado para que textos con significado parecido queden cerca en ese espacio. "¿Cómo se autentica un cliente?" y "Autorización de clientes en OAuth" quedan cerca aunque no compartan casi ninguna palabra. Eso es lo que la búsqueda por palabras clave no puede hacer.</p>
+  <p>En este proyecto usamos <code>nomic-embed-text</code>, un modelo de embeddings que corre localmente con Ollama.</p>
+
+  <h3>Similitud coseno</h3>
+  <p>Para comparar dos vectores se usa la <strong>similitud coseno</strong>: mide el ángulo entre ellos, sin importar su largo. Vale 1 si apuntan en la misma dirección, 0 si son independientes. Por eso el proyecto normaliza los vectores a largo 1: así, la similitud coseno se reduce a un simple producto punto, que NumPy calcula muy rápido.</p>
+  <pre><code>cos(a, b) = (a · b) / (|a| · |b|)      # si |a| = |b| = 1  →  cos(a, b) = a · b</code></pre>
+
+  <h3>Chunking: cuánto texto por fragmento</h3>
+  <p>Es una de las decisiones que más pesa en la calidad:</p>
+  <ul>
+    <li><strong>Fragmentos muy grandes:</strong> cada uno mezcla varios temas, y el vector "promedia" su significado. Se pierde precisión.</li>
+    <li><strong>Fragmentos muy chicos:</strong> pierden contexto. Una frase suelta puede no tener sentido sin lo anterior.</li>
+    <li><strong>Solapamiento (overlap):</strong> cada fragmento repite un poco del anterior. Así, una idea que cae justo en un corte no queda partida sin remedio.</li>
+  </ul>
+  <p>En el proyecto: <strong>800 caracteres</strong> por fragmento con <strong>150 de solapamiento</strong>. Los cortes intentan caer en un párrafo, luego en una línea y por último en un espacio, para no partir palabras.</p>
+
+  <h3>Recuperación top-k</h3>
+  <p>La búsqueda devuelve los <em>k</em> fragmentos más similares. Es un compromiso:</p>
+  <ul>
+    <li>Con <strong>k bajo</strong> (1 o 2) el prompt es corto y barato, pero si el fragmento correcto no entra, el modelo no tiene cómo responder.</li>
+    <li>Con <strong>k alto</strong> (8 o 10) hay más chances de incluir la respuesta, pero el prompt crece, el modelo se distrae y tarda más.</li>
+  </ul>
+  <p>En el proyecto, <code>RAG_TOP_K=4</code> por defecto, y podés cambiarlo con <code>-k</code>.</p>
+
+  <h3>Prompt aumentado y citas</h3>
+  <p>El fragmento recuperado se inyecta en el prompt junto con reglas como "responde solo con el contexto", "cita con [n]" y "si no hay información, decilo". Numerar los fragmentos es lo que permite que la respuesta apunte a una fuente concreta, y que el usuario pueda verificarla.</p>
+
+  <h3>Vector store</h3>
+  <p>Es donde viven los vectores. Hay bases especializadas (FAISS, Qdrant, Chroma) con índices aproximados que escalan a millones de fragmentos. Acá usamos <strong>SQLite + NumPy</strong>: con unos pocos miles de fragmentos, comparar la pregunta contra todos es instantáneo, y el índice se puede abrir con cualquier visor de SQLite.</p>
+
+  <div class="callout ok">
+    <strong>Idea central</strong>
+    La calidad de una respuesta RAG está limitada por la calidad de la recuperación: si el fragmento correcto no llega al modelo, ningún prompt lo arregla.
+  </div>
+</section>
+
+<section id="proyecto">
+  <h2>5. Cómo se implementa en este proyecto</h2>
+  <p>Cada paso de la teoría tiene un archivo en <code>src/local_docs_rag/</code>:</p>
+  <table>
+    <tr><th>Paso</th><th>Archivo</th><th>Qué hace</th></tr>
+    <tr><td>Cargar</td><td><code>ingest.py</code></td><td>Lee <code>.md</code>, <code>.mdx</code> y <code>.txt</code>, salta carpetas ocultas y archivos vacíos.</td></tr>
+    <tr><td>Trocear</td><td><code>chunking.py</code></td><td>Corta en fragmentos de 800 caracteres con 150 de solapamiento, prefiriendo cortes en párrafos.</td></tr>
+    <tr><td>Embeber</td><td><code>embeddings.py</code></td><td>Llama a Ollama por lotes. Agrega los prefijos <code>search_document:</code> y <code>search_query:</code> que pide <code>nomic-embed-text</code>.</td></tr>
+    <tr><td>Guardar</td><td><code>store.py</code></td><td>Guarda texto, origen, hash y vector en <code>data/index.db</code>.</td></tr>
+    <tr><td>Recuperar</td><td><code>retrieve.py</code>, <code>store.py</code></td><td>Calcula la similitud con todos los vectores y devuelve el top-k.</td></tr>
+    <tr><td>Generar</td><td><code>generate.py</code></td><td>Arma el prompt con reglas y fragmentos numerados, y transmite la respuesta de <code>llama3.2</code>.</td></tr>
+    <tr><td>Interfaz</td><td><code>cli.py</code></td><td>Comandos <code>rag index</code>, <code>rag ask</code> y <code>rag chat</code>.</td></tr>
+  </table>
+
+  <h3>Qué pasa al hacer una pregunta</h3>
+  <ol class="steps">
+    <li>Se embebe la pregunta con el prefijo <code>search_query:</code>.</li>
+    <li>Se comparan los 3.912 vectores del índice y se eligen los 4 más parecidos.</li>
+    <li>Se arma el prompt con esos 4 fragmentos numerados.</li>
+    <li>Se genera la respuesta en streaming. Si no hay fragmentos, responde directamente "no sé".</li>
+    <li>Se muestran las fuentes con su número de fragmento y su puntaje.</li>
+  </ol>
+
+  <p>Esto es lo que se ve al ejecutar <code>uv run rag ask "What are MCP resources?"</code>:</p>
+  <pre><code>[1] According to the Model Context Protocol (MCP) specification, resources allow servers
+    to share data that provides context to language models, such as files, database
+    schemas, or application-specific information.
+
+Sources:
+  [1] mcp/specification/server/resources.mdx (chunk 0, score 0.757)
+  [2] mcp/specification/basic/authorization/security-considerations.mdx (chunk 18, score 0.735)
+  ...</code></pre>
+
+  <div class="callout warn">
+    <strong>Ojo con el puntaje</strong>
+    Un score de 0.75 no significa "75% correcto". Es solo la similitud entre vectores, y depende del modelo. Sirve para ordenar resultados, no para medir confianza.
+  </div>
+</section>
+
+<section id="evaluar">
+  <h2>6. Cómo se evalúa un RAG</h2>
+  <p>Un RAG puede fallar en dos lugares distintos, y conviene medirlos por separado:</p>
+  <ul>
+    <li><strong>Recuperación:</strong> ¿llegó el fragmento correcto hasta el modelo?</li>
+    <li><strong>Generación:</strong> dado el fragmento correcto, ¿la respuesta es fiel a él y cita bien?</li>
+  </ul>
+
+  <h3>Métricas de recuperación</h3>
+  <table>
+    <tr><th>Métrica</th><th>Significado</th></tr>
+    <tr><td><strong>Hit rate@k</strong></td><td>Porcentaje de preguntas en las que una fuente correcta aparece entre los primeros <em>k</em> resultados.</td></tr>
+    <tr><td><strong>MRR</strong> (Mean Reciprocal Rank)</td><td>Promedio de 1/posición de la primera fuente correcta. Premia que la respuesta correcta esté arriba, no solo que aparezca.</td></tr>
+    <tr><td><strong>Latencia p50 / p95</strong></td><td>Tiempo típico y tiempo en el peor 5% de los casos.</td></tr>
+  </table>
+
+  <h3>Set de evaluación</h3>
+  <p>Es un archivo con preguntas, las fuentes donde está la respuesta y una respuesta de referencia. En este proyecto hay 32 preguntas dentro del alcance y 3 fuera de tema, que el sistema debería rechazar. Lo escribimos a mano revisando el texto real, para que las respuestas de referencia no sean inventadas.</p>
+
+  <div class="callout">
+    <strong>Regla de oro</strong>
+    Medí antes y después de cada cambio. Sin números, "mejoró" es una opinión. Con ellos, es un dato que podés defender.
+  </div>
+</section>
+
+<section id="aprendizajes">
+  <h2>7. Lo que aprendimos en este proyecto</h2>
+
+  <h3>Caso real: "What are MCP resources?" no encontraba la página correcta</h3>
+  <p>Al principio, la pregunta traía páginas genéricas (registro, gobernanza) y el modelo respondía "no sé". No era un problema del modelo de lenguaje sino de la búsqueda: la palabra <em>MCP</em> aparece en casi todos los documentos, y pesaba más que <em>resources</em>.</p>
+  <p>La causa era que <code>nomic-embed-text</code> fue entrenado para recibir un prefijo que indica si el texto es una pregunta o un documento. Sin ese prefijo, pregunta y documento se comparan como si fueran del mismo tipo.</p>
+
+  <h3>Resultados medidos</h3>
+  <table>
+    <tr><th>Versión</th><th>Cambio</th><th>Hit@1</th><th>Hit@4</th><th>Hit@10</th><th>MRR@10</th><th>Fuera de tema rechazadas</th></tr>
+    <tr><td>v0.1</td><td>Base: 800/150, top-4</td><td>0.56</td><td>0.88</td><td>0.97</td><td>0.704</td><td>2 de 3</td></tr>
+    <tr><td>v0.3</td><td>Prefijos de <code>nomic</code></td><td><strong>0.69</strong></td><td>0.88</td><td>0.97</td><td><strong>0.788</strong></td><td>2 de 3</td></tr>
+  </table>
+  <p>Los prefijos mejoraron el primer resultado (Hit@1) y el MRR, pero no cambiaron cuántas preguntas tienen su fuente entre los 4 primeros. Eso muestra por qué conviene medir: una mejora puede aparecer en una métrica y no en otra.</p>
+
+  <div class="callout warn">
+    <strong>Limitación honesta</strong>
+    Las 3 preguntas fuera de tema no siempre se rechazan: el modelo chico (3B) a veces responde algo sin sustento. Y 4 de 32 preguntas siguen sin su fuente entre las 4 primeras. Son los puntos a mejorar.
+  </div>
+</section>
+
+<section id="probar">
+  <h2>8. Probarlo</h2>
+  <pre><code># Una vez: instalar dependencias y modelos
+uv sync
+ollama pull nomic-embed-text
+ollama pull llama3.2
+./scripts/fetch_mcp_docs.sh
+
+# Construir el índice
+uv run rag index
+
+# Preguntar
+uv run rag ask "What is sampling in MCP?"
+uv run rag chat          # modo conversación, salir con 'exit'
+uv run rag -v ask "..."  # con logs detallados
+
+# Medir
+make eval                # métricas de recuperación
+uv run python evals/run_eval.py --answers   # también respuestas y rechazos
+
+# Tests
+make test</code></pre>
+
+  <h3>Ejercicios sugeridos para estudiar</h3>
+  <ol>
+    <li>Cambiá <code>RAG_CHUNK_SIZE</code> a 300 y a 2000, reindexá y corré <code>make eval</code>. ¿Qué pasa con el Hit@4?</li>
+    <li>Probá <code>-k 1</code> y <code>-k 10</code> con la misma pregunta. ¿Cuándo empeora la respuesta?</li>
+    <li>Buscá en <code>data/index.db</code> con SQLite qué fragmentos tiene cada archivo.</li>
+    <li>Hacé una pregunta fuera de tema y mirá las fuentes. ¿Por qué los puntajes siguen siendo altos?</li>
+    <li>Agregá una pregunta al <code>evals/questions.jsonl</code> sobre algo que el sistema no responde bien, y medí cómo queda.</li>
+  </ol>
+</section>
+
+<section id="glosario">
+  <h2>9. Glosario</h2>
+  <table>
+    <tr><th>Término</th><th>Definición corta</th></tr>
+    <tr><td><strong>LLM</strong></td><td>Modelo de lenguaje grande que genera texto. Aquí, <code>llama3.2</code>.</td></tr>
+    <tr><td><strong>Embedding</strong></td><td>Vector numérico que representa el significado de un texto.</td></tr>
+    <tr><td><strong>Chunk / fragmento</strong></td><td>Trozo de documento que se indexa y recupera como unidad.</td></tr>
+    <tr><td><strong>Overlap</strong></td><td>Texto repetido entre fragmentos consecutivos para no perder ideas en los cortes.</td></tr>
+    <tr><td><strong>Similitud coseno</strong></td><td>Medida del parecido entre dos vectores según el ángulo que forman.</td></tr>
+    <tr><td><strong>Top-k</strong></td><td>Los k resultados más parecidos a la consulta.</td></tr>
+    <tr><td><strong>Prompt</strong></td><td>Texto que se le envía al modelo: instrucciones, contexto y pregunta.</td></tr>
+    <tr><td><strong>Alucinación</strong></td><td>Respuesta segura pero no respaldada por los datos.</td></tr>
+    <tr><td><strong>Hit rate@k</strong></td><td>Fracción de preguntas con una fuente correcta entre los k primeros.</td></tr>
+    <tr><td><strong>MRR</strong></td><td>Promedio de 1/posición de la primera fuente correcta.</td></tr>
+    <tr><td><strong>Vector store</strong></td><td>Almacén que guarda vectores y permite buscar los más parecidos.</td></tr>
+    <tr><td><strong>Fine-tuning</strong></td><td>Reentrenar un modelo con datos propios para cambiar su comportamiento.</td></tr>
+  </table>
+</section>
+
+</main>
+
+<footer>
+  Documento de estudio del proyecto <code>local-docs-rag</code>. Los números salen de <code>make eval</code> sobre la documentación de MCP.
+</footer>
+
+</body>
+</html>

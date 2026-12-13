@@ -29,6 +29,7 @@ ollama pull llama3.2                      # chat model
 uv run rag index                          # build the index (data/index.db)
 uv run rag ask "How does tool discovery work in MCP?"
 uv run rag chat                           # interactive mode
+uv run rag serve                          # web interface at http://localhost:8000
 ```
 
 Example output shape:

@@ -12,3 +12,6 @@ __pycache__/
 # Corpus and index (rebuilt locally)
 data/docs/
 data/index.db
+
+# macOS
+.DS_Store
