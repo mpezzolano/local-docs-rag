@@ -30,6 +30,10 @@
   .sources a:hover { text-decoration:underline; }
   .score { color:var(--muted); white-space:nowrap; }
   .empty { color:var(--muted); text-align:center; margin-top:40px; }
+  .trace { margin-top:12px; font-size:.9rem; }
+  .trace summary { cursor:pointer; color:var(--accent); font-weight:600; }
+  .trace pre { background:#f4f6fa; border-radius:8px; padding:10px 12px; margin:8px 0 0;
+    overflow-x:auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -103,6 +107,29 @@
     view.card.append(box);
   }
 
+  function showTrace(view, trace) {
+    const details = document.createElement("details");
+    details.className = "trace";
+
+    const summary = document.createElement("summary");
+    summary.textContent = `Details · total ${trace.total_ms.toFixed(0)} ms`;
+
+    const lines = ["Stages"];
+    for (const [name, ms] of Object.entries(trace.timings_ms)) {
+      lines.push(`  ${name.padEnd(14)} ${ms.toFixed(1).padStart(9)} ms`);
+    }
+    lines.push("", "Retrieved passages");
+    for (const p of trace.passages) {
+      lines.push(`  [${p.n}] ${p.source} · chunk ${p.chunk} · score ${p.score.toFixed(3)}`);
+    }
+
+    const pre = document.createElement("pre");
+    pre.textContent = lines.join("\n");
+
+    details.append(summary, pre);
+    view.card.append(details);
+  }
+
   function showError(view, message) {
     const p = document.createElement("p");
     p.className = "error";
@@ -120,6 +147,8 @@
         view.pending = false;
       }
       view.answer.textContent += event.text;
+    } else if (event.type === "trace") {
+      showTrace(view, event.trace);
     } else if (event.type === "error") {
       view.answer.textContent = "";
       view.answer.classList.remove("pending");

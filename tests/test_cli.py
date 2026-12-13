@@ -46,3 +46,12 @@ def test_index_missing_dir_fails_clearly(env, tmp_path):
     result = runner.invoke(cli.app, ["index", str(tmp_path / "missing")])
     assert result.exit_code == 1
     assert "not found" in result.output
+
+
+def test_ask_with_trace_prints_stages_and_passages(env):
+    assert runner.invoke(cli.app, ["index", str(env)]).exit_code == 0
+    result = runner.invoke(cli.app, ["ask", "What do tools let servers expose?", "--trace"])
+    assert result.exit_code == 0, result.output
+    assert "Trace (total" in result.output
+    assert "embed_query" in result.output and "generate" in result.output
+    assert "[1] tools.md" in result.output.split("Trace (total")[1]

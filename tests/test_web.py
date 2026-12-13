@@ -56,6 +56,10 @@ def test_ask_streams_sources_then_tokens_then_done(settings):
     assert events[0]["sources"][0]["url"] == "/files/tools.md"
     answer = "".join(e["text"] for e in events if e["type"] == "token")
     assert "Tools are functions [1]" in answer
+    trace_event = next(e for e in events if e["type"] == "trace")
+    assert {"embed_query", "search", "generate"} <= set(trace_event["trace"]["timings_ms"])
+    assert trace_event["trace"]["passages"][0]["source"] == "tools.md"
+    assert events[-2]["type"] == "trace"
     assert events[-1]["type"] == "done"
 
 

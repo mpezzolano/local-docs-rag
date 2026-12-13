@@ -23,6 +23,7 @@ from local_docs_rag.generate import OllamaGenerator
 from local_docs_rag.llm import OllamaError
 from local_docs_rag.retrieve import retrieve
 from local_docs_rag.store import VectorStore
+from local_docs_rag.trace import Trace
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -55,7 +56,9 @@ def _answer_events(request: AskRequest, settings: Settings) -> Iterator[str]:
                     message=f"Index was built with '{store.embed_model}'. Re-run `rag index`.",
                 )
                 return
-            results = retrieve(request.question, store, embedder, request.top_k or settings.top_k)
+            k = request.top_k or settings.top_k
+            trace = Trace(request.question, settings.embed_model, settings.chat_model, k)
+            results = retrieve(request.question, store, embedder, k, trace=trace)
 
         yield _event(
             type="sources",
@@ -70,8 +73,10 @@ def _answer_events(request: AskRequest, settings: Settings) -> Iterator[str]:
                 for n, r in enumerate(results, 1)
             ],
         )
-        for piece in generator.stream_answer(request.question, results):
-            yield _event(type="token", text=piece)
+        with trace.stage("generate"):
+            for piece in generator.stream_answer(request.question, results):
+                yield _event(type="token", text=piece)
+        yield _event(type="trace", trace=trace.to_dict())
         yield _event(type="done")
     except (OllamaError, ValueError) as exc:
         yield _event(type="error", message=str(exc))

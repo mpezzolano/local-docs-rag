@@ -17,6 +17,7 @@ from local_docs_rag.ingest import load_documents
 from local_docs_rag.llm import OllamaError
 from local_docs_rag.retrieve import retrieve
 from local_docs_rag.store import VectorStore
+from local_docs_rag.trace import Trace
 from local_docs_rag.web import create_app
 
 app = typer.Typer(
@@ -75,13 +76,17 @@ def index(
     typer.secho(f"Indexed {len(chunks)} chunks into {settings.index_path}", fg=typer.colors.GREEN)
 
 
-def _answer(question: str, store: VectorStore, settings: Settings, k: int) -> None:
+def _answer(
+    question: str, store: VectorStore, settings: Settings, k: int, show_trace: bool = False
+) -> None:
     embedder = OllamaEmbedder(settings.embed_model, settings.ollama_host)
     generator = OllamaGenerator(settings.chat_model, settings.ollama_host)
+    trace = Trace(question, settings.embed_model, settings.chat_model, k)
     try:
-        results = retrieve(question, store, embedder, k)
-        for piece in generator.stream_answer(question, results):
-            typer.echo(piece, nl=False)
+        results = retrieve(question, store, embedder, k, trace=trace)
+        with trace.stage("generate"):
+            for piece in generator.stream_answer(question, results):
+                typer.echo(piece, nl=False)
     except (OllamaError, ValueError) as exc:
         raise _fail(str(exc)) from exc
     typer.echo()
@@ -89,6 +94,9 @@ def _answer(question: str, store: VectorStore, settings: Settings, k: int) -> No
         typer.secho("\nSources:", bold=True)
         for line in format_sources(results):
             typer.echo(f"  {line}")
+    if show_trace:
+        typer.echo()
+        typer.secho(trace.format_text(), fg=typer.colors.BLUE)
 
 
 def _open_index(settings: Settings) -> VectorStore:
@@ -115,11 +123,12 @@ TopK = Annotated[int | None, typer.Option("--top-k", "-k", help="Chunks to retri
 def ask(
     question: Annotated[str, typer.Argument(help="Your question.")],
     top_k: TopK = None,
+    trace: Annotated[bool, typer.Option("--trace", help="Show timings and scores.")] = False,
 ) -> None:
     """Answer a single question, citing the sources used."""
     settings = _settings()
     with _open_index(settings) as store:
-        _answer(question, store, settings, top_k or settings.top_k)
+        _answer(question, store, settings, top_k or settings.top_k, show_trace=trace)
 
 
 @app.command()

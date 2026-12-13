@@ -7,9 +7,9 @@ with [Ollama](https://ollama.com): no paid APIs, no data leaves your computer.
 The demo corpus is the official [Model Context Protocol](https://modelcontextprotocol.io)
 documentation and specification.
 
-> Status: **v0.1 baseline + v0.3 evals** (fixed-size chunks, cosine top-k, cited answers,
-> `make eval`). See the
-> roadmap in [CLAUDE.md](CLAUDE.md).
+> Status: **v0.1 baseline + v0.3 evals**, plus a web interface and per-query traces
+> (fixed-size chunks, cosine top-k, cited answers, `make eval`). See the roadmap in
+> [CLAUDE.md](CLAUDE.md).
 
 ## How it works
 
@@ -28,9 +28,13 @@ ollama pull llama3.2                      # chat model
 ./scripts/fetch_mcp_docs.sh               # download the MCP docs into data/docs/mcp
 uv run rag index                          # build the index (data/index.db)
 uv run rag ask "How does tool discovery work in MCP?"
+uv run rag ask "What are MCP resources?" --trace   # also show timings and scores
 uv run rag chat                           # interactive mode
 uv run rag serve                          # web interface at http://localhost:8000
 ```
+
+Ollama must be running for `ask`, `chat` and `serve`. If it is not, start it with
+`brew services start ollama`.
 
 Example output shape:
 
@@ -39,6 +43,28 @@ Clients discover tools by sending a tools/list request [1] ...
 
 Sources:
   [1] mcp/specification/server/tools.mdx (chunk 3, score 0.812)
+```
+
+## Web interface
+
+`uv run rag serve` opens a page at http://localhost:8000 (use `--port` to change it):
+
+- Type a question and the answer streams in as it is generated.
+- Each answer lists its sources. Click a source to open the original file.
+- A **Details** panel under each answer shows the time spent in each stage (embedding the
+  question, searching the index, generating the answer) and the retrieved passages with their
+  scores.
+
+The same information is available in the terminal with `--trace`:
+
+```
+Trace (total 17014 ms)
+  Stages
+    embed_query        117.4 ms
+    search              96.1 ms
+    generate         16800.3 ms
+  Retrieved passages
+    [1] mcp/specification/server/resources.mdx · chunk 0 · score 0.757
 ```
 
 ## Configuration
