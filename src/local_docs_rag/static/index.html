@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,17 +36,17 @@
 
 <header>
   <h1>local-docs-rag</h1>
-  <p>Preguntas sobre tu documentación. Las respuestas citan sus fuentes; podés abrirlas con un clic.</p>
+  <p>Ask questions about your documentation. Answers cite their sources; click one to open it.</p>
 </header>
 
 <main>
   <form id="form">
-    <textarea id="question" rows="2" placeholder="Escribí una pregunta (Enter envía, Shift+Enter hace salto de línea)" required></textarea>
-    <button id="send" type="submit">Preguntar</button>
+    <textarea id="question" rows="2" placeholder="Type a question (Enter sends, Shift+Enter adds a new line)" required></textarea>
+    <button id="send" type="submit">Ask</button>
   </form>
 
   <div id="thread">
-    <p class="empty" id="empty">Todavía no hiciste ninguna pregunta.</p>
+    <p class="empty" id="empty">No questions yet.</p>
   </div>
 </main>
 
@@ -68,7 +68,7 @@
 
     const a = document.createElement("p");
     a.className = "answer pending";
-    a.textContent = "Buscando en la documentación…";
+    a.textContent = "Searching the documentation…";
 
     card.append(q, a);
     thread.prepend(card);
@@ -81,7 +81,7 @@
     box.className = "sources";
 
     const title = document.createElement("h3");
-    title.textContent = "Fuentes";
+    title.textContent = "Sources";
 
     const list = document.createElement("ol");
     for (const s of sources) {
@@ -94,7 +94,7 @@
 
       const meta = document.createElement("span");
       meta.className = "score";
-      meta.textContent = `  · fragmento ${s.chunk} · similitud ${s.score.toFixed(3)}`;
+      meta.textContent = `  · chunk ${s.chunk} · similarity ${s.score.toFixed(3)}`;
 
       li.append(`[${s.n}] `, link, meta);
       list.append(li);
@@ -136,7 +136,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question }),
       });
-      if (!res.ok) throw new Error(`El servidor respondió ${res.status}`);
+      if (!res.ok) throw new Error(`the server responded with ${res.status}`);
 
       // The body is newline-delimited JSON, so events can arrive split across chunks.
       const reader = res.body.getReader();
@@ -156,7 +156,7 @@
     } catch (err) {
       view.answer.textContent = "";
       view.answer.classList.remove("pending");
-      showError(view, `No se pudo consultar: ${err.message}`);
+      showError(view, `Could not get an answer: ${err.message}`);
     } finally {
       button.disabled = false;
       input.focus();
