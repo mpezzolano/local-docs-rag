@@ -15,3 +15,6 @@ data/index.db
 
 # macOS
 .DS_Store
+
+# Personal study material (not part of the project)
+doc/
