@@ -92,4 +92,35 @@ expected source files was retrieved. MacBook, `nomic-embed-text` + `llama3.2` (3
 
 Latency (v0.3): retrieve p50 36 ms; generate p50 ~3.3 s, p95 ~9 s.
 
-Run `uv run python evals/run_eval.py --answers` to include answer latency and refusals.
+### Near-miss questions (abstention baseline)
+
+The eval set also has 14 **near-miss** questions: they sound like MCP questions (pricing, SDK
+benchmarks, method names that do not exist, roadmap dates) but the documents do not answer them.
+Each one was checked against the corpus before it was added. Every answerable question keeps its
+source; near-miss and off-topic questions are labelled `answerable: false`.
+
+Top-passage similarity by question kind (retrieval only, no answers generated):
+
+| Kind | n | min | median | max |
+|---|---|---|---|---|
+| answerable | 32 | 0.707 | 0.782 | 0.853 |
+| near-miss | 14 | 0.667 | 0.716 | 0.787 |
+| off-topic | 3 | 0.560 | 0.574 | 0.787 |
+
+Only 2 of 14 near-miss questions score above the answerable median, so the scores separate the
+groups better than a single off-topic example suggested, but they still overlap at the top.
+
+Abstention with `llama3.2` (3B), measured with `--answers`:
+
+| Metric | Result |
+|---|---|
+| Near-miss questions answered with "I don't know" | 14/14 |
+| Off-topic questions refused | 2/3 |
+| Answerable questions refused (false refusals) | 1/32 to 2/32 across two runs |
+
+The false-refusal count moves between runs because the chat model samples its answers. The
+refusal check looks for the phrase "I don't know" in the answer.
+
+Run `uv run python evals/run_eval.py` for retrieval and score distributions, and add `--answers`
+for abstention. Answer generation makes each run much slower, and retrieval latency rises during it
+because Ollama swaps models in memory; use the retrieval-only run for latency numbers.

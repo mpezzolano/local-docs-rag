@@ -9,16 +9,23 @@ from pathlib import Path
 
 import numpy as np
 
+ANSWERABLE = "answerable"
+NEAR_MISS = "near_miss"  # MCP-adjacent, but the documents do not answer it
+OFF_TOPIC = "off_topic"  # unrelated to the corpus
+
 
 @dataclass(frozen=True)
 class EvalQuestion:
     question: str
-    expected_sources: tuple[str, ...]  # empty = out of scope, the system should refuse
+    expected_sources: tuple[str, ...]  # empty when the documents do not answer
     reference_answer: str
+    answerable: bool = True
+    kind: str = ANSWERABLE  # ANSWERABLE, NEAR_MISS or OFF_TOPIC
 
     @property
     def in_scope(self) -> bool:
-        return bool(self.expected_sources)
+        """Kept for older callers: same meaning as `answerable`."""
+        return self.answerable
 
 
 def load_questions(path: Path) -> list[EvalQuestion]:
@@ -28,11 +35,19 @@ def load_questions(path: Path) -> list[EvalQuestion]:
             continue
         try:
             row = json.loads(line)
+            expected = tuple(row["expected_sources"])
+            # Rows without the label keep the old meaning: answerable iff they name a source.
+            answerable = bool(row.get("answerable", bool(expected)))
+            if answerable and not expected:
+                raise ValueError("answerable question needs expected_sources")
+            kind = row.get("kind", ANSWERABLE if answerable else OFF_TOPIC)
             questions.append(
                 EvalQuestion(
                     question=row["question"],
-                    expected_sources=tuple(row["expected_sources"]),
+                    expected_sources=expected,
                     reference_answer=row.get("reference_answer", ""),
+                    answerable=answerable,
+                    kind=kind,
                 )
             )
         except (json.JSONDecodeError, KeyError) as exc:
@@ -64,3 +79,15 @@ def mean_reciprocal_rank(ranks: Sequence[int | None]) -> float:
 
 def percentile_ms(seconds: Sequence[float], q: float) -> float:
     return float(np.percentile(np.asarray(seconds) * 1000, q)) if seconds else 0.0
+
+
+def score_summary(scores: Sequence[float]) -> dict[str, float] | None:
+    """min / median / max of top-passage scores, or None when there are none."""
+    if not scores:
+        return None
+    arr = np.asarray(scores, dtype=float)
+    return {"min": float(arr.min()), "median": float(np.median(arr)), "max": float(arr.max())}
+
+
+def count_above(scores: Sequence[float], threshold: float) -> int:
+    return sum(1 for s in scores if s > threshold)

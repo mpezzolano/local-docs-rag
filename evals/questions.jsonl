@@ -33,3 +33,17 @@
 {"question": "What is the capital of France?", "expected_sources": [], "reference_answer": "Out of scope: the system should say it does not know."}
 {"question": "How do I bake sourdough bread?", "expected_sources": [], "reference_answer": "Out of scope: the system should say it does not know."}
 {"question": "Who won the 2022 football World Cup?", "expected_sources": [], "reference_answer": "Out of scope: the system should say it does not know."}
+{"question": "How much does it cost per request to call a cloud-hosted MCP server?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "Which company has the largest market share among MCP clients?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "Does MCP support Apache Kafka as a native transport?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "Is there an official MCP integration for SAP S/4HANA?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "Which official MCP SDK has the best performance benchmarks?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "What is the maximum number of tools a server may expose?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "What does the resources/export method return?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "How do I call the tools/batch method to run several tools at once?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "What checks does the prompts/validate request perform?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "How does blockchain-based authentication work in MCP?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "Does the MCP specification require AES-256 encryption for protocol messages?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "How many servers are listed in the MCP Registry today?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "What is the MCP roadmap for 2027?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
+{"question": "Does Claude charge extra for using MCP connectors?", "expected_sources": [], "answerable": false, "kind": "near_miss", "reference_answer": "Not covered by the documents."}
